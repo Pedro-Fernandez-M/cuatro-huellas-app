@@ -1,13 +1,13 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Loader2, Check } from 'lucide-react'
 import { SIZES, type SizeCategory } from '@/lib/constants/sizes'
 import { ADDONS, COAT_CONDITIONS, type AddonId, type CoatCondition } from '@/lib/constants/addons'
-import { BREEDS, OTHER_BREED_OPTION } from '@/lib/constants/breeds'
+import { BREEDS, OTHER_BREED_OPTION, sizeForBreed } from '@/lib/constants/breeds'
 import { todayInShopTz, formatCLP } from '@/lib/date'
 import { createWalkIn } from '@/actions/appointments'
 import type { PublicStaff } from '@/types'
@@ -49,6 +49,13 @@ export default function WalkInForm({ services, staff = [] }: { services: { id: s
     resolver: zodResolver(schema),
   })
   const breedChoice = watch('breedChoice')
+
+  // Al elegir una raza con tamaño claro (ej. Gran Pirineo → Extra Grande), se
+  // ajusta el tamaño solo. El staff igual puede cambiarlo después.
+  useEffect(() => {
+    const suggested = sizeForBreed(breedChoice)
+    if (suggested) setSize(suggested)
+  }, [breedChoice])
 
   function toggleAddon(id: AddonId) {
     setAddons((prev) => (prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id]))

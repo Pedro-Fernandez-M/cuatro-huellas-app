@@ -100,10 +100,11 @@ export default function BookingWizard({ services, prices, staff }: Props) {
   const [addons, setAddons] = useState<AddonId[]>([])
   const [coatCondition, setCoatCondition] = useState<CoatCondition | null>(null)
   const [appointmentId, setAppointmentId] = useState<string | null>(null)
+  const [savedOwner, setSavedOwner] = useState<{ name: string; phone: string } | null>(null)
   const [isPending, startTransition] = useTransition()
   const [serverError, setServerError] = useState<string | null>(null)
 
-  const { register, handleSubmit, watch, formState: { errors } } = useForm<DetailsForm>({
+  const { register, handleSubmit, watch, reset, formState: { errors } } = useForm<DetailsForm>({
     resolver: zodResolver(detailsSchema),
   })
   const breedChoice = watch('breedChoice')
@@ -174,6 +175,7 @@ export default function BookingWizard({ services, prices, staff }: Props) {
       })
       if (result.success) {
         setAppointmentId(result.appointmentId ?? null)
+        setSavedOwner({ name: data.ownerName.trim(), phone: data.ownerPhone.trim() })
         setStep('success')
       } else {
         setServerError(result.error ?? 'Error desconocido')
@@ -219,22 +221,49 @@ export default function BookingWizard({ services, prices, staff }: Props) {
           </div>
         </div>
 
-        <Button
-          variant="outline"
-          onClick={() => {
-            setStep('service')
-            setService(null)
-            setSize(null)
-            setStaffId(null)
-            setDate(null)
-            setTime(null)
-            setAddons([])
-            setCoatCondition(null)
-            setAppointmentId(null)
-          }}
-        >
-          Hacer otra reserva
-        </Button>
+        {savedOwner && (
+          <p className="text-sm text-muted-foreground mb-4">
+            ¿Vienes con más de un perro? Agenda cada uno por separado — así cada peludo queda con su hora.
+          </p>
+        )}
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          {savedOwner && (
+            <Button
+              onClick={() => {
+                setService(null)
+                setSize(null)
+                setStaffId(null)
+                setDate(null)
+                setTime(null)
+                setAddons([])
+                setCoatCondition(null)
+                setAppointmentId(null)
+                reset({ petName: '', breedChoice: '', breedOther: '', ownerName: savedOwner.name, ownerPhone: savedOwner.phone })
+                setStep('service')
+              }}
+            >
+              <PawPrint className="size-4" /> Agendar otro perro
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            onClick={() => {
+              setStep('service')
+              setService(null)
+              setSize(null)
+              setStaffId(null)
+              setDate(null)
+              setTime(null)
+              setAddons([])
+              setCoatCondition(null)
+              setAppointmentId(null)
+              setSavedOwner(null)
+              reset({ petName: '', breedChoice: '', breedOther: '', ownerName: '', ownerPhone: '' })
+            }}
+          >
+            Nueva reserva (otro dueño)
+          </Button>
+        </div>
         {appointmentId && <p className="text-xs text-muted-foreground mt-4">ID: {appointmentId.slice(0, 8).toUpperCase()}</p>}
       </div>
     )
@@ -434,7 +463,7 @@ export default function BookingWizard({ services, prices, staff }: Props) {
             </div>
           )}
           <p className="text-sm text-muted-foreground mb-6 text-center">
-            Valor referencial. El precio final se confirma en el local según el estado de tu mascota.
+            El precio final se confirma en el local según el estado de tu mascota.
           </p>
 
           <div className="flex justify-end">

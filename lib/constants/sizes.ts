@@ -3,8 +3,8 @@ export type SizeCategory = 'pequena' | 'mediana' | 'grande' | 'extra_grande'
 export const SIZES: { id: SizeCategory; label: string; weightRange: string; durationMinutes: number; price: number }[] = [
   { id: 'pequena', label: 'Pequeña', weightRange: '0 – 21 kg', durationMinutes: 180, price: 21000 },
   { id: 'mediana', label: 'Mediana', weightRange: '22 – 34 kg', durationMinutes: 180, price: 24000 },
-  { id: 'grande', label: 'Grande', weightRange: '35 – 80 kg', durationMinutes: 360, price: 35000 },
-  { id: 'extra_grande', label: 'Extra Grande', weightRange: '80+ kg', durationMinutes: 360, price: 70000 },
+  { id: 'grande', label: 'Grande', weightRange: '35 – 48 kg', durationMinutes: 360, price: 35000 },
+  { id: 'extra_grande', label: 'Extra Grande', weightRange: '49+ kg', durationMinutes: 360, price: 70000 },
 ]
 
 export function sizeBasePrice(id: SizeCategory): number {

@@ -194,7 +194,6 @@ export default async function HomePage() {
                   <p className="font-bold text-sm mb-1">{size.label}</p>
                   <p className="text-xs text-muted-foreground mb-2">{size.weightRange}</p>
                   <p className="text-base font-black text-primary">{formatCLP(prices[`size_${size.id}`] ?? size.price)}</p>
-                  <p className="text-[10px] text-muted-foreground">valor referencial</p>
                 </div>
               ))}
             </div>

@@ -120,22 +120,33 @@ function RescheduleForm({ appt, onDone }: { appt: Appointment; onDone: () => voi
 
   return (
     <div className="mt-3 p-4 rounded-xl bg-secondary/40 border border-border space-y-3">
-      <Input type="date" value={date} onChange={(e) => loadSlots(e.target.value)} />
+      <div>
+        <label className="text-xs font-semibold text-muted-foreground">Fecha</label>
+        <Input type="date" value={date} onChange={(e) => loadSlots(e.target.value)} />
+      </div>
       {loading && <Loader2 className="size-4 animate-spin text-primary" />}
       {!loading && slots.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {slots.map((s) => (
-            <button
-              key={s}
-              onClick={() => setTime(s)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${time === s ? 'bg-primary text-primary-foreground border-primary' : 'border-border bg-card hover:border-primary/50'}`}
-            >
-              {s}
-            </button>
-          ))}
+        <div>
+          <label className="text-xs font-semibold text-muted-foreground">Horarios sugeridos (libres)</label>
+          <div className="flex flex-wrap gap-2 mt-1">
+            {slots.map((s) => (
+              <button
+                key={s}
+                onClick={() => setTime(s)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${time === s ? 'bg-primary text-primary-foreground border-primary' : 'border-border bg-card hover:border-primary/50'}`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
         </div>
       )}
-      {!loading && slots.length === 0 && <p className="text-xs text-muted-foreground">No hay horarios disponibles ese día.</p>}
+      {!loading && slots.length === 0 && <p className="text-xs text-muted-foreground">Sin horarios sugeridos ese día — usa la hora manual.</p>}
+      {/* La peluquera puede fijar CUALQUIER hora (no solo las sugeridas). */}
+      <div>
+        <label className="text-xs font-semibold text-muted-foreground">O elige la hora que quieras</label>
+        <Input type="time" value={time ?? ''} onChange={(e) => setTime(e.target.value || null)} />
+      </div>
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex gap-2">
         <Button size="sm" onClick={submit} disabled={!time || isPending}>
