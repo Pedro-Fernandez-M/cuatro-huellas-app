@@ -318,6 +318,7 @@ export default function BookingWizard({ services, prices, staff }: Props) {
                 <p className="font-black text-lg mb-1">{s.label}</p>
                 <p className="text-sm text-muted-foreground">{s.weightRange}</p>
                 <p className="text-lg font-black text-primary mt-2">{formatCLP(s.price)}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wide text-foreground">Valor referencial</p>
                 {isMorningOnly(s.id) && (
                   <p className="text-xs text-primary mt-1 font-bold uppercase tracking-wide">Solo en la mañana</p>
                 )}
@@ -463,7 +464,7 @@ export default function BookingWizard({ services, prices, staff }: Props) {
             </div>
           )}
           <p className="text-sm text-muted-foreground mb-6 text-center">
-            El precio final se confirma en el local según el estado de tu mascota.
+            <strong className="text-foreground">Valor referencial.</strong> El precio final se confirma en el local según el estado de tu mascota.
           </p>
 
           <div className="flex justify-end">
