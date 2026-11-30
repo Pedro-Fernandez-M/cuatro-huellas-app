@@ -1,32 +1,24 @@
 -- Cuatro Huellas — Migración 13
--- Suscripciones de Web Push: cada fila es un teléfono/navegador del staff que
--- aceptó recibir notificaciones. Se usa para avisar cuando entra una reserva
--- nueva desde la web.
--- Ejecuta TODO este archivo en el SQL Editor de Supabase.
+-- Bloqueo de días POR PELUQUERA: cada funcionaria puede marcar los días que
+-- NO está disponible, sin cerrar el local para las demás.
+-- (El bloqueo global del local sigue en la tabla blocked_dates, sin cambios.)
+-- Ejecuta TODO este archivo en el SQL Editor de Supabase. Es aditivo: no
+-- modifica ninguna tabla ni función existente.
 
-create table if not exists push_subscriptions (
-  id          uuid primary key default gen_random_uuid(),
-  -- endpoint es la URL única que el navegador nos da; identifica al dispositivo.
-  endpoint    text not null unique,
-  p256dh      text not null,
-  auth        text not null,
-  -- Nombre que el propio staff le pone al dispositivo ("Celular Isabel").
-  device_label text,
-  user_id     uuid references auth.users(id) on delete cascade,
-  created_at  timestamptz not null default now(),
-  last_sent_at timestamptz
+create table if not exists staff_blocked_dates (
+  id           uuid primary key default gen_random_uuid(),
+  staff_id     uuid not null references staff(id) on delete cascade,
+  blocked_date date not null,
+  reason       text,
+  created_at   timestamptz not null default now(),
+  unique (staff_id, blocked_date)
 );
 
-create index if not exists push_subscriptions_user_idx on push_subscriptions(user_id);
+create index if not exists sbd_staff_date_idx on staff_blocked_dates(staff_id, blocked_date);
 
-alter table push_subscriptions enable row level security;
+-- RLS: lectura pública (la reserva online la consulta como anónimo),
+-- escritura solo staff autenticado.
+alter table staff_blocked_dates enable row level security;
 
--- Solo el staff autenticado ve y administra sus propias suscripciones.
--- El envío se hace desde el servidor con la service role key, que salta RLS.
-drop policy if exists "staff gestiona sus suscripciones" on push_subscriptions;
-create policy "staff gestiona sus suscripciones"
-  on push_subscriptions
-  for all
-  to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+create policy "sbd_public_read" on staff_blocked_dates for select to anon using (true);
+create policy "sbd_auth_all"    on staff_blocked_dates for all to authenticated using (true) with check (true);

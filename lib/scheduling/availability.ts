@@ -27,6 +27,22 @@ export async function getAvailableSlots(
 ): Promise<string[]> {
   const supabase = await createClient()
 
+  // Bloqueo por peluquera (migración 13): si esa persona marcó el día como no
+  // disponible, no hay horarios. Tolerante si la tabla aún no existe.
+  if (staffId) {
+    try {
+      const { data: blocked, error } = await supabase
+        .from('staff_blocked_dates')
+        .select('id')
+        .eq('staff_id', staffId)
+        .eq('blocked_date', date)
+        .maybeSingle()
+      if (!error && blocked) return []
+    } catch {
+      // tabla aún no creada → se ignora
+    }
+  }
+
   // Disponibilidad por persona (migración 12). Si la función nueva aún no existe,
   // se cae a la versión antigua (cupo global de 3) para no romper la reserva.
   let slots: string[]

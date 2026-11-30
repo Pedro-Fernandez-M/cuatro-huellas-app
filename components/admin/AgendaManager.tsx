@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { CalendarDays, CalendarRange, Ban, X, Loader2, Clock, LogIn, ChevronRight, ChevronLeft, List } from 'lucide-react'
-import type { Appointment, BlockedDate, PublicStaff } from '@/types'
+import type { Appointment, BlockedDate, PublicStaff, StaffBlockedDate, StaffRole } from '@/types'
 import { cancelAppointment, markNoShow, rescheduleAppointment, checkIn, listAppointmentsForRange } from '@/actions/appointments'
-import { blockDate, unblockDate } from '@/actions/agenda'
+import { blockDate, unblockDate, blockStaffDate, unblockStaffDate } from '@/actions/agenda'
 import { getAvailableSlotsAction } from '@/actions/booking'
 import { serviceLabel } from '@/lib/constants/services'
 import { sizeLabel } from '@/lib/constants/sizes'
@@ -249,10 +249,16 @@ export default function AgendaManager({
   initialAppointments,
   initialBlockedDates,
   staff = [],
+  initialStaffBlocked = [],
+  currentStaffId = null,
+  currentRole = null,
 }: {
   initialAppointments: Appointment[]
   initialBlockedDates: BlockedDate[]
   staff?: PublicStaff[]
+  initialStaffBlocked?: StaffBlockedDate[]
+  currentStaffId?: string | null
+  currentRole?: StaffRole | null
 }) {
   const today = todayInShopTz()
   const [selectedDate, setSelectedDate] = useState(today)
@@ -261,6 +267,14 @@ export default function AgendaManager({
   const [blockReason, setBlockReason] = useState('')
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+
+  // Bloqueo por peluquera. La asistente solo se bloquea a sí misma; la admin
+  // elige a quién. Por defecto, la persona logueada.
+  const isAdmin = currentRole !== 'assistant'
+  const [sbDate, setSbDate] = useState('')
+  const [sbReason, setSbReason] = useState('')
+  const [sbWho, setSbWho] = useState<string>(currentStaffId ?? staff[0]?.id ?? '')
+  const [sbError, setSbError] = useState<string | null>(null)
 
   // Vista de mes completo. La página solo trae ~45 días, así que al abrir un
   // mes fuera de ese rango se piden esas citas aparte (solo lectura).
@@ -343,6 +357,21 @@ export default function AgendaManager({
       else { setBlockDateValue(''); setBlockReason('') }
     })
   }
+
+  function submitStaffBlock() {
+    const who = isAdmin ? sbWho : currentStaffId
+    if (!who || !sbDate) return
+    setSbError(null)
+    startTransition(async () => {
+      const r = await blockStaffDate(who, sbDate, sbReason || undefined)
+      if (!r.success) setSbError(r.error ?? 'No se pudo bloquear')
+      else { setSbDate(''); setSbReason('') }
+    })
+  }
+
+  const visibleStaffBlocks = (isAdmin ? initialStaffBlocked : initialStaffBlocked.filter((b) => b.staff_id === currentStaffId))
+    .slice()
+    .sort((a, b) => a.blocked_date.localeCompare(b.blocked_date))
 
   return (
     <div className="space-y-6">
@@ -535,13 +564,57 @@ export default function AgendaManager({
 
         {/* Bloquear días */}
         <div>
-          <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wide mb-2">Bloquear días</h2>
+          {/* Bloqueo por peluquera (no cierra el local) */}
+          <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wide mb-2">
+            {isAdmin ? 'Días no disponible (por peluquera)' : 'Mis días no disponible'}
+          </h2>
+          <div className="p-4 rounded-xl border border-border bg-card space-y-3 mb-4">
+            {isAdmin && staff.length > 0 && (
+              <select
+                value={sbWho}
+                onChange={(e) => setSbWho(e.target.value)}
+                className="w-full h-10 px-3 rounded-lg border border-border bg-input/60 text-sm focus:border-primary outline-none"
+              >
+                {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            )}
+            <Input type="date" value={sbDate} min={today} onChange={(e) => setSbDate(e.target.value)} />
+            <Input placeholder="Motivo (opcional)" value={sbReason} onChange={(e) => setSbReason(e.target.value)} />
+            {sbError && <p className="text-xs text-destructive">{sbError}</p>}
+            <Button size="sm" className="w-full" disabled={!sbDate || (isAdmin && !sbWho) || isPending} onClick={submitStaffBlock}>
+              <Ban className="size-3.5" /> Marcar no disponible
+            </Button>
+            <p className="text-[11px] text-muted-foreground">Ese día dejas de aparecer en la reserva, pero el local sigue abierto con las demás.</p>
+          </div>
+          {visibleStaffBlocks.length > 0 && (
+            <div className="space-y-2 mb-6">
+              {visibleStaffBlocks.map((b) => (
+                <div key={b.id} className="flex items-center justify-between p-3 rounded-lg border border-border bg-card text-sm">
+                  <div>
+                    <p className="font-medium first-letter:uppercase">{formatDateLong(b.blocked_date)}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {staffMap.get(b.staff_id)?.name ?? 'Peluquera'}{b.reason ? ` · ${b.reason}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => startTransition(async () => { await unblockStaffDate(b.id) })}
+                    className="text-xs text-muted-foreground hover:text-destructive transition-colors"
+                  >
+                    Quitar
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Cierre total del local */}
+          <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-wide mb-2">Cerrar el local (todas)</h2>
           <div className="p-4 rounded-xl border border-border bg-card space-y-3 mb-4">
             <Input type="date" value={blockDateValue} onChange={(e) => setBlockDateValue(e.target.value)} />
             <Input placeholder="Motivo (opcional)" value={blockReason} onChange={(e) => setBlockReason(e.target.value)} />
             {error && <p className="text-xs text-destructive">{error}</p>}
             <Button size="sm" className="w-full" disabled={!blockDateValue || isPending} onClick={submitBlock}>
-              <Ban className="size-3.5" /> Bloquear día
+              <Ban className="size-3.5" /> Cerrar el local ese día
             </Button>
           </div>
           <div className="space-y-2">

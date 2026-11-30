@@ -99,6 +99,15 @@ export interface BlockedDate {
   created_at: string
 }
 
+/** Día que una funcionaria marcó como no disponible (no cierra el local). */
+export interface StaffBlockedDate {
+  id: string
+  staff_id: string
+  blocked_date: string // YYYY-MM-DD
+  reason: string | null
+  created_at: string
+}
+
 export interface ManualIncome {
   id: string
   amount: number
